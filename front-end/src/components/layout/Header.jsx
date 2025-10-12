@@ -1,4 +1,5 @@
 import React from 'react';
+
 import { BrainCircuit, LogIn, UserPlus, LogOut, Edit, User } from 'lucide-react';
 // In Header.jsx or any other component
 import { useAuth } from '../../contexts/AuthContext.jsx';
