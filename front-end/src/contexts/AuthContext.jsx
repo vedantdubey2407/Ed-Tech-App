@@ -10,45 +10,46 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        let firestoreUnsubscribe = null;
-
+        // The onAuthChange listener returns its own cleanup function.
         const authUnsubscribe = onAuthChange((userAuth) => {
             if (userAuth) {
                 const userDocRef = doc(db, `/artifacts/${appId}/users/${userAuth.uid}`);
-                firestoreUnsubscribe = onSnapshot(userDocRef, (docSnap) => {
+                
+                // onSnapshot also returns its own cleanup function.
+                const firestoreUnsubscribe = onSnapshot(userDocRef, (docSnap) => {
                     if (docSnap.exists()) {
                         setUser({
                             uid: userAuth.uid,
                             email: userAuth.email,
+                            isAnonymous: userAuth.isAnonymous,
                             ...docSnap.data()
                         });
                     } else {
-                        // If Firestore doc doesn't exist, still set user with auth info
+                        // This handles anonymous users who don't have a doc.
                         setUser({
                             uid: userAuth.uid,
-                            email: userAuth.email
+                            email: userAuth.email,
+                            isAnonymous: userAuth.isAnonymous,
                         });
                     }
                     setLoading(false);
                 });
+
+                // --- THIS IS PART OF THE FIX ---
+                // This will be called when the user logs out, cleaning up the Firestore listener.
+                return firestoreUnsubscribe;
             } else {
+                // User is logged out
                 setUser(null);
                 setLoading(false);
-                // Unsubscribe from Firestore listener if it exists
-                if (firestoreUnsubscribe) {
-                    firestoreUnsubscribe();
-                    firestoreUnsubscribe = null;
-                }
             }
         });
-
+        
         initialSignIn();
-
-        // Cleanup both listeners on unmount
-        return () => {
-            authUnsubscribe();
-            if (firestoreUnsubscribe) firestoreUnsubscribe();
-        };
+        
+        // --- THIS IS THE OTHER PART OF THE FIX ---
+        // This will be called only when the entire app unmounts, cleaning up the main auth listener.
+        return () => authUnsubscribe();
     }, []);
 
     const value = { user, loading };
@@ -67,3 +68,4 @@ export const useAuth = () => {
     }
     return context;
 };
+

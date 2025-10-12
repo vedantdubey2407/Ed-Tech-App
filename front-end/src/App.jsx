@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from './contexts/AuthContext.jsx'; // We need this to check the user's status
 import { seedDatabase } from './api/firestore.jsx';
 import { signOut } from './api/auth.jsx';
 import Header from './components/layout/Header.jsx';
@@ -11,22 +12,22 @@ import ProfilePage from './pages/ProfilePage.jsx';
 import InstructorDashboardPage from './pages/InstructorDashboardPage.jsx';
 import VideoPlayerPage from './pages/VideoPlayerPage.jsx';
 import AssignmentPage from './pages/AssignmentPage.jsx';
-import SubmissionsPage from './pages/Submissionspage.jsx';
-// filepath: c:\Ed tech App\front-end\src\App.jsx
-
-// filepath: c:\Ed tech App\front-end\src\App.jsx
+import SubmissionsPage from './pages/SubmissionsPage.jsx';
+import LandingPage from './pages/LandingPage.jsx'; // Import the new landing page
 
 const App = () => {
+    const { user } = useAuth(); // Get the user from our context
     const [page, setPage] = useState('dashboard');
     const [selectedSubjectId, setSelectedSubjectId] = useState(null);
     const [selectedQuizId, setSelectedQuizId] = useState(null);
     const [selectedLecture, setSelectedLecture] = useState(null);
-     const [selectedAssignmentId, setSelectedAssignmentId] = useState(null);
+    const [selectedAssignmentId, setSelectedAssignmentId] = useState(null);
 
     useEffect(() => {
         seedDatabase();
     }, []);
-     const handleSelectAssignment = (assignmentId) => {
+
+    const handleSelectAssignment = (assignmentId) => {
         setSelectedAssignmentId(assignmentId);
         setPage('assignment');
     };
@@ -54,9 +55,9 @@ const App = () => {
         setSelectedQuizId(quizId);
         setPage('quiz');
     };
-     const handleFinishQuiz = () => {
+    const handleFinishQuiz = () => {
         setSelectedQuizId(null);
-        setPage('subject'); // Go back to the subject page
+        setPage('subject');
     };
     const handlePlayVideo = (lecture) => {
         setSelectedLecture(lecture);
@@ -66,36 +67,48 @@ const App = () => {
         setSelectedAssignmentId(assignmentId);
         setPage('submissions');
     };
+
     const renderContent = () => {
+        // --- THIS IS THE KEY LOGIC CHANGE ---
+        // If the current page is 'dashboard' AND the user is a guest (anonymous),
+        // show the new LandingPage instead.
+        if (page === 'dashboard' && user && user.isAnonymous) {
+            return <LandingPage onNavigate={setPage} />;
+        }
+        
+        // Otherwise, use the existing navigation logic for all other pages.
         switch (page) {
             case 'login':
                 return <LoginPage onNavigate={setPage} />;
             case 'signup':
                 return <SignUpPage onNavigate={setPage} />;
             case 'subject':
-                // This line has been corrected
                 return <SubjectPage subjectId={selectedSubjectId} onBack={handleBackToDashboard} onStartQuiz={handleStartQuiz} onPlayVideo={handlePlayVideo} onSelectAssignment={handleSelectAssignment} />;
             case 'quiz':
                 return <QuizPage quizId={selectedQuizId} onFinishQuiz={handleFinishQuiz} />;
             case 'profile':
                  return <ProfilePage />;
-             case 'instructorDashboard':
+            case 'instructorDashboard':
                 return <InstructorDashboardPage onViewSubmissions={handleViewSubmissions} />;
-             case 'videoPlayer':
+            case 'videoPlayer':
                 return <VideoPlayerPage lecture={selectedLecture} onBack={() => setPage('subject')} />;
-             case 'assignment':
-                return <AssignmentPage assignmentId={selectedAssignmentId} onBack={() => setPage('subject')} />;  
-             case 'submissions':
-                return <SubmissionsPage assignmentId={selectedAssignmentId} onBack={() => setPage('instructorDashboard')} />;   
-            default:
+            case 'assignment':
+                return <AssignmentPage assignmentId={selectedAssignmentId} onBack={() => setPage('subject')} />;
+            case 'submissions':
+                return <SubmissionsPage assignmentId={selectedAssignmentId} onBack={() => setPage('instructorDashboard')} />;
+            default: // This now defaults to the main course dashboard for LOGGED-IN users
                 return <DashboardPage onSelectCourse={handleSelectCourse} />;
         }
     };
 
     return (
         <div className="bg-slate-50 min-h-screen font-sans text-slate-800">
-            <Header onNavigate={setPage} onSignOut={handleSignOut} />
-            <main className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
+            {/* We only show the main app header if the user is NOT on the landing page */}
+            {!(page === 'dashboard' && user && user.isAnonymous) && (
+                <Header onNavigate={setPage} onSignOut={handleSignOut} />
+            )}
+            {/* The main content area has different padding for the landing page */}
+            <main className={page === 'dashboard' && user && user.isAnonymous ? '' : 'p-4 sm:p-6 md:p-8 max-w-7xl mx-auto'}>
                 {renderContent()}
             </main>
         </div>
@@ -103,3 +116,4 @@ const App = () => {
 };
 
 export default App;
+
