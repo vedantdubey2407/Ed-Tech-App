@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { uploadVideoAndCreateCourse } from '../api/storage.jsx';
-import { createAssignment, getAssignmentsByInstructor, getCoursesByInstructor, getReviewsForCourse } from '../api/firestore.jsx';
+// Import the new functions to get courses and reviews
+import { 
+    createAssignment, 
+    getAssignmentsByInstructor, 
+    getCoursesByInstructor, 
+    getReviewsForCourse 
+} from '../api/firestore.jsx';
 import Spinner from '../components/common/Spinner.jsx';
+// Import the new icons for the UI
 import { FileText, ChevronRight, UploadCloud, Star, MessageSquare } from 'lucide-react';
 
-// A small component to display stars, similar to the one on SubjectPage
+// A small component to display stars, useful for the reviews
 const StarRating = ({ rating }) => (
     <div className="flex items-center">
         {[1, 2, 3, 4, 5].map((star) => (
@@ -16,7 +23,7 @@ const StarRating = ({ rating }) => (
 
 const InstructorDashboardPage = ({ onViewSubmissions }) => {
     const { user } = useAuth();
-    // State for forms
+    // --- All of your existing state for the forms ---
     const [courseTitle, setCourseTitle] = useState('');
     const [courseDescription, setCourseDescription] = useState('');
     const [videoFile, setVideoFile] = useState(null);
@@ -29,20 +36,21 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
     const [assignmentLoading, setAssignmentLoading] = useState(false);
     const [assignmentError, setAssignmentError] = useState('');
     const [assignmentSuccess, setAssignmentSuccess] = useState('');
-    
-    // State for fetched data
     const [assignments, setAssignments] = useState([]);
     const [loadingAssignments, setLoadingAssignments] = useState(true);
+
+    // --- NEW: State to hold the fetched reviews ---
     const [reviews, setReviews] = useState([]);
     const [loadingReviews, setLoadingReviews] = useState(true);
 
+    // --- UPDATED: This effect now fetches both assignments AND reviews ---
     useEffect(() => {
         if (user) {
             const fetchInstructorData = async () => {
                 setLoadingAssignments(true);
                 setLoadingReviews(true);
                 try {
-                    // Fetch assignments and courses created by this instructor
+                    // Fetch assignments and courses in parallel for better performance
                     const [myAssignments, myCourses] = await Promise.all([
                         getAssignmentsByInstructor(user.uid),
                         getCoursesByInstructor(user.uid)
@@ -73,6 +81,7 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
         }
     }, [user]);
 
+    // Your existing handler functions remain the same
     const handleVideoSubmit = async (e) => {
         e.preventDefault();
         if (!courseTitle || !courseDescription || !videoFile) {
@@ -82,7 +91,6 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
         setUploading(true);
         setError('');
         setSuccess('');
-
         try {
             await uploadVideoAndCreateCourse(courseTitle, courseDescription, videoFile, user.uid);
             setSuccess('Course and video uploaded successfully!');
@@ -106,7 +114,6 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
         setAssignmentLoading(true);
         setAssignmentError('');
         setAssignmentSuccess('');
-
         try {
             await createAssignment(assignmentCourseId, assignmentTitle, assignmentDesc, user.uid);
             setAssignmentSuccess('Assignment created successfully!');
@@ -124,7 +131,7 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
         <div>
             <h1 className="text-4xl font-bold text-slate-900 mb-8">Instructor Dashboard</h1>
             
-            {/* --- Student Feedback Section --- */}
+            {/* --- NEW: Student Feedback & Reviews Section --- */}
             <div className="bg-white p-8 rounded-xl shadow-md mb-12">
                 <h2 className="text-2xl font-semibold mb-6 flex items-center"><MessageSquare className="h-6 w-6 mr-3 text-indigo-500" /> Student Feedback & Reviews</h2>
                 {loadingReviews ? (
@@ -153,7 +160,7 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
                 )}
             </div>
             
-            {/* My Created Assignments Section */}
+            {/* --- Your existing "My Created Assignments" section --- */}
             <div className="bg-white p-8 rounded-xl shadow-md mb-12">
                 <h2 className="text-2xl font-semibold mb-6">My Created Assignments</h2>
                 {loadingAssignments ? (
@@ -183,9 +190,9 @@ const InstructorDashboardPage = ({ onViewSubmissions }) => {
                 )}
             </div>
 
-            {/* Content Creation Forms */}
+            {/* --- Your existing forms for creating content --- */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-                 <div className="bg-white p-8 rounded-xl shadow-md">
+                <div className="bg-white p-8 rounded-xl shadow-md">
                     <h2 className="text-2xl font-semibold mb-6">Create Course & Upload Video</h2>
                     <form onSubmit={handleVideoSubmit} className="space-y-6">
                         <div>
