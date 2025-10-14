@@ -67,6 +67,10 @@ const App = () => {
         setSelectedAssignmentId(assignmentId);
         setPage('submissions');
     };
+    const handleNavigateToCourse = (courseId) => {
+        setSelectedSubjectId(courseId);
+        setPage('subject');
+    };
 
     const renderContent = () => {
         // --- THIS IS THE KEY LOGIC CHANGE ---
@@ -89,7 +93,7 @@ const App = () => {
             case 'profile':
                  return <ProfilePage />;
             case 'instructorDashboard':
-                return <InstructorDashboardPage onViewSubmissions={handleViewSubmissions} />;
+                return <InstructorDashboardPage onViewSubmissions={handleViewSubmissions}  onNavigateToCourse={handleNavigateToCourse} />;
             case 'videoPlayer':
                 return <VideoPlayerPage lecture={selectedLecture} onBack={() => setPage('subject')} />;
             case 'assignment':

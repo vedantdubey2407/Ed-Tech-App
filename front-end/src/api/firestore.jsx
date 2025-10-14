@@ -16,6 +16,23 @@ export const getPostsForCourse = (courseId, callback) => {
         callback(posts);
     });
 };
+export const getPostsForInstructor = async (instructorId) => {
+    // A collectionGroup query looks across all collections with a specific name (in this case, 'posts')
+    const postsQuery = query(
+        collectionGroup(db, 'posts'),
+        where('instructorId', '==', instructorId),
+        orderBy('createdAt', 'desc')
+    );
+
+    const querySnapshot = await getDocs(postsQuery);
+    const posts = [];
+    querySnapshot.forEach((doc) => {
+        // We need to add the courseId from the document's path
+        const courseId = doc.ref.parent.parent.id;
+        posts.push({ id: doc.id, courseId, ...doc.data() });
+    });
+    return posts;
+};
 
 // --- Review Functions ---
 export const addReviewToCourse = (courseId, reviewData) => {
@@ -173,7 +190,22 @@ export const getCourses = async () => {
     querySnapshot.forEach((doc) => courses.push({ id: doc.id, ...doc.data() }));
     return courses;
 };
-
+export const toggleContentCompletion = async (userId, courseId, contentId, isComplete) => {
+    const progressRef = doc(db, `/artifacts/${appId}/users/${userId}/progress`, courseId);
+    await setDoc(progressRef, {
+        completedContent: isComplete ? arrayUnion(contentId) : arrayRemove(contentId)
+    }, { merge: true });
+};
+export const getCourseProgress = (userId, courseId, callback) => {
+    const progressRef = doc(db, `/artifacts/${appId}/users/${userId}/progress`, courseId);
+    return onSnapshot(progressRef, (docSnap) => {
+        if (docSnap.exists() && docSnap.data().completedContent) {
+            callback(docSnap.data().completedContent);
+        } else {
+            callback([]); // No progress found, return empty array
+        }
+    });
+};
 // --- Database Seeding ---
 export const seedDatabase = async () => {
     try {
