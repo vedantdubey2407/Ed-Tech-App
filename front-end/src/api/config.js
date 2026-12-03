@@ -16,6 +16,11 @@ const env = import.meta.env;
 export const DATA_MODE = import.meta.env.VITE_DATA_MODE === 'demo' ? 'demo' : 'firebase';
 export const IS_DEMO = DATA_MODE === 'demo';
 
+// Where uploaded files (lecture videos, assignment submissions) are stored:
+// "vercel-blob" (default; needs the app hosted on Vercel with a Blob store)
+// or "firebase" (Firebase Storage; needs the Blaze plan).
+export const FILE_STORAGE = import.meta.env.VITE_FILE_STORAGE === 'firebase' ? 'firebase' : 'vercel-blob';
+
 export const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyA40Irs4WlY67hfMEX-Qsc92xTUCDpNF6g',
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'ed-tech-app-d4d5d.firebaseapp.com',
@@ -30,7 +35,7 @@ export const APP_ROOT = `artifacts/${firebaseConfig.appId}`;
 
 export const LIMITS = {
   submissionBytes: 25 * 1024 * 1024,
-  videoBytes: 500 * 1024 * 1024,
+  videoBytes: 200 * 1024 * 1024, // must match api/_lib/uploadPolicy.js
   postChars: 2000,
   reviewChars: 1000,
 };

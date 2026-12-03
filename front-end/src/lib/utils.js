@@ -41,6 +41,8 @@ export function friendlyError(err, fallback = 'Something went wrong. Please try 
     'permission-denied': 'You do not have permission to do that.',
     'storage/unauthorized': 'You do not have permission to upload this file.',
     'demo/unsupported': err.message,
+    'upload/unauthenticated': 'Sign in again to upload files.',
+    'upload/failed': `Upload failed: ${err.message}`,
   };
   return byCode[err.code] ?? (err.code ? fallback : err.message || fallback);
 }

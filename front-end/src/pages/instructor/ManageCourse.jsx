@@ -273,7 +273,7 @@ function LecturesTab({ course, lectures, onChange }) {
         <form onSubmit={submit} className="mt-4 space-y-4">
           <Input label="Title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required maxLength={160} />
           <Textarea label="Summary (optional)" rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
-          <Input label="Video file" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} hint="MP4 or WebM, up to 500 MB." />
+          <Input label="Video file" type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} hint="MP4 or WebM, up to 200 MB. For longer videos, paste a direct link instead." />
           {!file && (
             <Input
               label="…or a video link"

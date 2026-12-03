@@ -97,7 +97,7 @@ export function createServices(b) {
       let url = (videoURL ?? '').trim();
       if (file) {
         if (!file.type.startsWith('video/')) throw new ValidationError('The lecture file must be a video.');
-        if (file.size > LIMITS.videoBytes) throw new ValidationError('Videos must be 500 MB or smaller.');
+        if (file.size > LIMITS.videoBytes) throw new ValidationError(`Videos must be ${LIMITS.videoBytes / 1024 / 1024} MB or smaller.`);
         url = await b.upload(`courses/${user.uid}/videos/${Date.now()}_${safeFileName(file.name)}`, file, onProgress);
       } else if (!/^https:\/\//i.test(url)) {
         throw new ValidationError('Upload a video file or paste an https:// video link.');

@@ -113,15 +113,20 @@ service cloud.firestore {
     }
 
     // ---------- collection-group queries used by instructor analytics ----------
-    // {path} is e.g. artifacts/<app>/users/<uid>; path[1] is the app namespace.
+    // Firestore authorises a collection-group query before it knows which
+    // documents match, so these rules must not depend on path wildcards.
+    // The app namespace is therefore a constant: it must equal
+    // firebaseConfig.appId (VITE_FIREBASE_APP_ID) in the web app.
+    function appNamespace() { return '1:1065131513312:web:54f57665182606841dc785'; }
+
     match /{path=**}/quizResults/{id} {
-      allow read: if isInstructor(path[1]);
+      allow read: if isInstructor(appNamespace());
     }
     match /{path=**}/submissions/{id} {
-      allow read: if isInstructor(path[1]);
+      allow read: if isInstructor(appNamespace());
     }
     match /{path=**}/progress/{id} {
-      allow read: if isInstructor(path[1]);
+      allow read: if isInstructor(appNamespace());
     }
     match /{path=**}/posts/{id} {
       allow read: if true;
