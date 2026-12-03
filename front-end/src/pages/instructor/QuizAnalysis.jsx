@@ -78,7 +78,7 @@ export default function QuizAnalysis() {
 
       {!report.reliable && (
         <Alert tone="warn" className="mb-6">
-          Only {report.respondents} learner{report.respondents === 1 ? ' has' : 's have'} attempted this quiz. Statistics are withheld until at least {MIN_RESPONDENTS} have,
+          {report.respondents === 0 ? 'No learners have' : `Only ${report.respondents} learner${report.respondents === 1 ? ' has' : 's have'}`} attempted this quiz. Statistics are withheld until at least {MIN_RESPONDENTS} have,
           because with fewer they mostly reflect chance.
         </Alert>
       )}

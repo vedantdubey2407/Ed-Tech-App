@@ -125,7 +125,9 @@ export default function Grading() {
             <CardHeader title="Not submitted" subtitle={due && due < Date.now() ? 'Deadline has passed' : 'Deadline not reached yet'} />
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
               {missing.length === 0 ? (
-                <li className="px-5 py-4 text-sm text-muted">Every enrolled learner has submitted.</li>
+                <li className="px-5 py-4 text-sm text-muted">
+                  {data.enrollments.length ? 'Every enrolled learner has submitted.' : 'No learners are enrolled in this course yet.'}
+                </li>
               ) : (
                 missing.map((e) => (
                   <li key={e.userId} className="flex items-center gap-2 px-5 py-2.5 text-sm">
