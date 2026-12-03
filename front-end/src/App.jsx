@@ -1,123 +1,103 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from './contexts/AuthContext.jsx'; // We need this to check the user's status
-import { seedDatabase } from './api/firestore.jsx';
-import { signOut } from './api/auth.jsx';
-import Header from './components/layout/Header.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import SignUpPage from './pages/SignUpPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import SubjectPage from './pages/SubjectPage.jsx';
-import QuizPage from './pages/QuizPage.jsx';
-import ProfilePage from './pages/ProfilePage.jsx';
-import InstructorDashboardPage from './pages/InstructorDashboardPage.jsx';
-import VideoPlayerPage from './pages/VideoPlayerPage.jsx';
-import AssignmentPage from './pages/AssignmentPage.jsx';
-import SubmissionsPage from './pages/SubmissionsPage.jsx';
-import LandingPage from './pages/LandingPage.jsx'; // Import the new landing page
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useAuth } from './contexts/AppContext.jsx';
+import AppShell from './components/layout/AppShell.jsx';
+import { ErrorState, PageSkeleton } from './components/ui/index.jsx';
+import ErrorBoundary from './components/layout/ErrorBoundary.jsx';
 
-const App = () => {
-    const { user } = useAuth(); // Get the user from our context
-    const [page, setPage] = useState('dashboard');
-    const [selectedSubjectId, setSelectedSubjectId] = useState(null);
-    const [selectedQuizId, setSelectedQuizId] = useState(null);
-    const [selectedLecture, setSelectedLecture] = useState(null);
-    const [selectedAssignmentId, setSelectedAssignmentId] = useState(null);
+const Landing = lazy(() => import('./pages/Landing.jsx'));
+const Login = lazy(() => import('./pages/auth/Login.jsx'));
+const SignUp = lazy(() => import('./pages/auth/SignUp.jsx'));
+const StudentDashboard = lazy(() => import('./pages/student/Dashboard.jsx'));
+const Catalog = lazy(() => import('./pages/Catalog.jsx'));
+const CoursePage = lazy(() => import('./pages/student/Course.jsx'));
+const LecturePage = lazy(() => import('./pages/student/Lecture.jsx'));
+const QuizPage = lazy(() => import('./pages/student/Quiz.jsx'));
+const AssignmentPage = lazy(() => import('./pages/student/Assignment.jsx'));
+const ReviewPage = lazy(() => import('./pages/student/Review.jsx'));
+const ProgressPage = lazy(() => import('./pages/student/Progress.jsx'));
+const TeachOverview = lazy(() => import('./pages/instructor/Overview.jsx'));
+const NewCourse = lazy(() => import('./pages/instructor/NewCourse.jsx'));
+const ManageCourse = lazy(() => import('./pages/instructor/ManageCourse.jsx'));
+const QuizBuilder = lazy(() => import('./pages/instructor/QuizBuilder.jsx'));
+const QuizAnalysis = lazy(() => import('./pages/instructor/QuizAnalysis.jsx'));
+const Grading = lazy(() => import('./pages/instructor/Grading.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
-    useEffect(() => {
-        seedDatabase();
-    }, []);
+function RequireAuth({ role, children }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (role && user.role !== role) return <Navigate to="/" replace />;
+  return children;
+}
 
-    const handleSelectAssignment = (assignmentId) => {
-        setSelectedAssignmentId(assignmentId);
-        setPage('assignment');
-    };
+function Home() {
+  const { user } = useAuth();
+  if (!user) return <Landing />;
+  return user.role === 'instructor' ? <TeachOverview /> : <StudentDashboard />;
+}
 
-    const handleSignOut = async () => {
-        try {
-            await signOut();
-            setPage('dashboard');
-            setSelectedSubjectId(null);
-        } catch (error) {
-            console.error("Sign out error", error);
-        }
-    };
-
-    const handleSelectCourse = (subjectId) => {
-        setSelectedSubjectId(subjectId);
-        setPage('subject');
-    };
-
-    const handleBackToDashboard = () => {
-        setSelectedSubjectId(null);
-        setPage('dashboard');
-    };
-    const handleStartQuiz = (quizId) => {
-        setSelectedQuizId(quizId);
-        setPage('quiz');
-    };
-    const handleFinishQuiz = () => {
-        setSelectedQuizId(null);
-        setPage('subject');
-    };
-    const handlePlayVideo = (lecture) => {
-        setSelectedLecture(lecture);
-        setPage('videoPlayer');
-    };
-    const handleViewSubmissions = (assignmentId) => {
-        setSelectedAssignmentId(assignmentId);
-        setPage('submissions');
-    };
-    const handleNavigateToCourse = (courseId) => {
-        setSelectedSubjectId(courseId);
-        setPage('subject');
-    };
-
-    const renderContent = () => {
-        // --- THIS IS THE KEY LOGIC CHANGE ---
-        // If the current page is 'dashboard' AND the user is a guest (anonymous),
-        // show the new LandingPage instead.
-        if (page === 'dashboard' && user && user.isAnonymous) {
-            return <LandingPage onNavigate={setPage} />;
-        }
-        
-        // Otherwise, use the existing navigation logic for all other pages.
-        switch (page) {
-            case 'login':
-                return <LoginPage onNavigate={setPage} />;
-            case 'signup':
-                return <SignUpPage onNavigate={setPage} />;
-            case 'subject':
-                return <SubjectPage subjectId={selectedSubjectId} onBack={handleBackToDashboard} onStartQuiz={handleStartQuiz} onPlayVideo={handlePlayVideo} onSelectAssignment={handleSelectAssignment} />;
-            case 'quiz':
-                return <QuizPage quizId={selectedQuizId} onFinishQuiz={handleFinishQuiz} />;
-            case 'profile':
-                 return <ProfilePage />;
-            case 'instructorDashboard':
-                return <InstructorDashboardPage onViewSubmissions={handleViewSubmissions}  onNavigateToCourse={handleNavigateToCourse} />;
-            case 'videoPlayer':
-                return <VideoPlayerPage lecture={selectedLecture} onBack={() => setPage('subject')} />;
-            case 'assignment':
-                return <AssignmentPage assignmentId={selectedAssignmentId} onBack={() => setPage('subject')} />;
-            case 'submissions':
-                return <SubmissionsPage assignmentId={selectedAssignmentId} onBack={() => setPage('instructorDashboard')} />;
-            default: // This now defaults to the main course dashboard for LOGGED-IN users
-                return <DashboardPage onSelectCourse={handleSelectCourse} />;
-        }
-    };
-
+function Boot({ children }) {
+  const { ready, bootError } = useAuth();
+  if (bootError) {
     return (
-        <div className="bg-slate-50 min-h-screen font-sans text-slate-800">
-            {/* We only show the main app header if the user is NOT on the landing page */}
-            {!(page === 'dashboard' && user && user.isAnonymous) && (
-                <Header onNavigate={setPage} onSignOut={handleSignOut} />
-            )}
-            {/* The main content area has different padding for the landing page */}
-            <main className={page === 'dashboard' && user && user.isAnonymous ? '' : 'p-4 sm:p-6 md:p-8 max-w-7xl mx-auto'}>
-                {renderContent()}
-            </main>
-        </div>
+      <div className="mx-auto max-w-lg p-10">
+        <ErrorState title="EduVerse could not start" error={bootError} onRetry={() => window.location.reload()} />
+      </div>
     );
-};
+  }
+  if (!ready) {
+    return (
+      <div className="mx-auto max-w-7xl p-10">
+        <PageSkeleton />
+      </div>
+    );
+  }
+  return children;
+}
 
-export default App;
+export function AppRoutes() {
+  const student = (el) => <RequireAuth role="student">{el}</RequireAuth>;
+  const instructor = (el) => <RequireAuth role="instructor">{el}</RequireAuth>;
+  const signedIn = (el) => <RequireAuth>{el}</RequireAuth>;
+  return (
+    <Boot>
+      <ErrorBoundary>
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route index element={<Home />} />
+              <Route path="login" element={<Login />} />
+              <Route path="signup" element={<SignUp />} />
+              <Route path="courses" element={<Catalog />} />
+              <Route path="courses/:courseId" element={<CoursePage />} />
+              <Route path="courses/:courseId/lectures/:lectureId" element={<LecturePage />} />
+              <Route path="quizzes/:quizId" element={<QuizPage />} />
+              <Route path="assignments/:assignmentId" element={signedIn(<AssignmentPage />)} />
+              <Route path="review" element={student(<ReviewPage />)} />
+              <Route path="progress" element={student(<ProgressPage />)} />
+              <Route path="profile" element={<Navigate to="/progress" replace />} />
+              <Route path="teach" element={<Navigate to="/" replace />} />
+              <Route path="teach/courses/new" element={instructor(<NewCourse />)} />
+              <Route path="teach/courses/:courseId" element={instructor(<ManageCourse />)} />
+              <Route path="teach/quizzes/new" element={instructor(<QuizBuilder />)} />
+              <Route path="teach/quizzes/:quizId/edit" element={instructor(<QuizBuilder />)} />
+              <Route path="teach/quizzes/:quizId/analysis" element={instructor(<QuizAnalysis />)} />
+              <Route path="teach/assignments/:assignmentId" element={instructor(<Grading />)} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </Boot>
+  );
+}
 
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
