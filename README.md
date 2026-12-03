@@ -1,118 +1,141 @@
 # EduVerse
 
-**Learn what sticks.** EduVerse is a course platform (lectures, quizzes, assignments, discussion) built around learning evidence. Every quiz answer feeds three real algorithms:
+**Learn what sticks.** EduVerse is a course platform (lectures, quizzes, assignments, discussion) built around learning evidence: every quiz answer feeds real, published algorithms that tell learners what to review and tell instructors where their class is stuck.
 
-| What | Method | Where |
+**Live app:** https://ed-tech-app-one.vercel.app
+
+| What | Method | Code |
 | --- | --- | --- |
 | Missed questions come back before you forget them | **SM-2 spaced repetition** (Wozniak, 1990) | `src/lib/learning/sm2.js` |
-| Topic mastery with honest uncertainty | **Recency-weighted Wilson score interval** (90%), classified on the lower bound | `src/lib/learning/mastery.js` |
-| Instructors see which questions are broken | **Classical item analysis**: difficulty *p*, corrected point-biserial discrimination with Fisher-z 90% interval, distractor analysis, KR-20 reliability | `src/lib/learning/itemAnalysis.js` |
+| Topic mastery with honest uncertainty | **Recency-weighted Wilson score interval** (90%), levels set by the lower bound | `src/lib/learning/mastery.js` |
+| Instructors see which questions are broken | **Classical item analysis**: difficulty *p*, corrected point-biserial discrimination with a Fisher-z 90% interval, distractor analysis, KR-20 reliability | `src/lib/learning/itemAnalysis.js` |
 | Which learners are slipping, and why | **Transparent rule-based early warning** (not a trained model: there is no labelled outcome data to train or validate one) | `src/lib/learning/risk.js` |
-| What to do next | **Explainable priority ranking**: every recommendation carries its reason | `src/lib/learning/recommendations.js` |
+| What to do next | **Explainable priority ranking**: every recommendation states its reason | `src/lib/learning/recommendations.js` |
 
-Nothing is hard-coded or invented: each number on screen is computed from stored activity, and the UI says when there is not enough data (for example, fewer than 3 answers on a topic, or fewer than 5 learners on a quiz).
+Nothing is hard-coded or invented. Every number on screen is computed from stored activity, and the UI says when there is not enough data, for example fewer than 3 answers on a topic, or fewer than 5 learners on a quiz.
+
+## Tech stack
+
+- **Frontend:** React 19, Vite 7, React Router 7, Tailwind CSS 4, lucide icons
+- **Data and auth:** Firebase Firestore + Firebase Authentication (free Spark plan)
+- **File storage:** Vercel Blob (lecture videos, assignment submissions)
+- **Hosting:** Vercel, with one serverless function (`api/blob-upload.js`)
+- **Tests:** Vitest + Testing Library (51 tests)
 
 ## Quick start
 
+Requires Node 20.19 or newer.
+
 ```bash
 cd front-end
-npm install
+npm ci
 
-npm run dev:demo   # full app on a built-in sample dataset, no Firebase needed
-npm run dev        # against the Firebase project (see "Firebase setup")
+npm run dev:demo   # full app on a built-in sample dataset, no accounts needed
+npm run dev        # against the Firebase project
 ```
 
-In demo mode the login page has one-click **Student** and **Instructor** accounts. A banner makes clear that course content is real but the learners and their activity are simulated. **Reset demo data** restores the original state.
+In **demo mode**, the login page has one-click **Student** and **Instructor** accounts. Course content is real; the 40 learners and their activity are simulated with an item-response model, and a banner says so. **Reset demo data** restores the original state.
 
 ```bash
-npm run test       # 51 unit + integration tests (Vitest)
+npm run test       # 51 unit + integration tests
 npm run lint
-npm run build      # Firebase build;  npm run build:demo for the demo build
+npm run build      # production build (npm run build:demo for the demo build)
 npm run check      # lint + test + build
 ```
+
+Uploads go through a Vercel function, so testing them locally needs `vercel dev` instead of `npm run dev`.
 
 ## Features
 
 **Learners**
-- Dashboard with ranked, explained next steps (urgent deadlines, due reviews, weakest topic, next lecture), streak, score trend and deadlines
+- Dashboard with ranked, explained next steps (urgent deadlines, due reviews, weakest topic, next lecture), learning streak, score trend and deadlines
 - Catalogue with search and category filters; enrolment
-- Lecture player that saves your position, resumes where you stopped, and marks a lecture complete at 90% watched
-- Quizzes: one question at a time, answer order shuffled per attempt, keyboard shortcuts (1–6, Enter), explanation after every answer, topic breakdown and full answer review
-- Review: an SM-2 session with Hard / Good / Easy ratings and a preview of the next interval
+- Lecture player that remembers your position, resumes where you stopped, and marks a lecture complete at 90% watched
+- Quizzes: one question at a time, answer order shuffled every attempt, keyboard shortcuts (1–6, Enter), an explanation after every answer, topic breakdown and full answer review
+- Review: SM-2 sessions with Hard / Good / Easy ratings and a preview of the next interval
 - Progress: topic mastery with confidence bars, score history chart, badges, review-deck stats, submissions
-- Assignments: drag-and-drop upload with progress, late detection, resubmission, scores and feedback
+- Assignments: drag-and-drop upload with a progress bar, late detection, resubmission, scores and feedback
 - Threaded course discussion (instructor replies are marked) and reviews with a rating distribution
 
 **Instructors**
-- Overview: learners, high-risk flags with reasons, grading queue, unanswered questions, quiz items to check
+- Overview: learners, high-risk flags with reasons, grading queue, unanswered questions, quiz questions to check
 - Course manager: learner table with risk status and "why", quizzes, lectures (upload or link) and assignments (due date and points)
-- Quiz builder: topics, 2–6 options, explanations, reordering and duplication, full validation; edit existing quizzes
+- Quiz builder: topics, 2–6 options, explanations, reorder and duplicate, full validation; edit existing quizzes
 - Item analysis per quiz, with plain-language flags (miskeyed, ambiguous, too hard or too easy, unused distractors)
 - Grading: numeric scores out of max points, written feedback, score distribution, list of learners who haven't submitted
 
 ## Architecture
 
 ```
-front-end/src
-├── lib/learning/        pure, tested algorithms (no React, no Firebase)
-├── lib/*.js             loaders that combine data + algorithms for pages
+front-end/
 ├── api/
-│   ├── services.js      every domain operation and its validation, written once
-│   ├── backends/firebase.js   Firestore / Auth / Storage adapter
-│   ├── backends/demo.js       in-browser store with the same interface (demo + tests)
-│   └── backends/demoSeed.js   real course content + simulated cohort (2PL IRT model)
-├── contexts/ hooks/     auth/profile, toasts, async + live data hooks
-├── components/          design system (ui/), learning visualisations, layout
-└── pages/               routed pages (react-router), lazy-loaded
+│   ├── blob-upload.js         Vercel function: issues short-lived Blob upload tokens
+│   └── _lib/                  token verification + upload policy (unit-tested)
+└── src/
+    ├── lib/learning/          pure, tested algorithms (no React, no Firebase)
+    ├── lib/*.js               loaders that combine data + algorithms for pages
+    ├── api/
+    │   ├── services.js        every domain operation and its validation, written once
+    │   ├── backends/firebase.js   Firestore / Auth adapter; uploads to Vercel Blob
+    │   ├── backends/demo.js       in-browser store with the same interface (demo + tests)
+    │   └── backends/demoSeed.js   real course content + simulated cohort
+    ├── contexts/ hooks/       auth/profile, toasts, async + live data hooks
+    ├── components/            design system, learning visualisations, layout
+    └── pages/                 routed, lazy-loaded pages
 ```
 
-The backend is chosen at build time (`VITE_DATA_MODE`), and the unused one is removed from the bundle.
+The data backend is chosen at build time (`VITE_DATA_MODE`), and the unused one is left out of the bundle.
 
-## Firebase setup
+### How uploads work
+1. The browser asks `/api/blob-upload` for an upload token, sending the user's Firebase ID token.
+2. The function verifies that token against Google's public keys (no service account needed) and reads the user's role from Firestore.
+3. `api/_lib/uploadPolicy.js` decides what is allowed: instructors may upload videos (up to 200 MB) into their own folder; learners may upload submissions (up to 25 MB) into their own folder.
+4. The file goes straight from the browser to Vercel Blob; the function never handles the file itself.
 
-1. Copy `front-end/.env.example` to `front-end/.env.local` and fill in your web-app config. Without it, the app uses the original `ed-tech-app-d4d5d` project.
-2. Deploy rules and indexes (needs the Firebase CLI):
-   ```bash
-   cd front-end
-   firebase deploy --only firestore:rules,firestore:indexes,storage
-   ```
-   If you use a different Firebase project, change `appNamespace()` in both `storage.rules` and `firestore.rules` to your web app's `appId`.
-3. Storage CORS (for video playback from other origins): `gsutil cors set cors.json gs://<bucket>`. Add your production domain to `cors.json` first.
+## Deployment
 
-**Data model** (under `artifacts/{appId}/`): `public/data/{courses,lectures,quizzes,assignments}`, `courses/{id}/{reviews,posts}`, and per learner `users/{uid}` with `quizResults`, `submissions`, `progress/{courseId}` (enrolment, completion, lecture positions) and `reviewCards`. Existing data from the previous version still works: older quizzes get stable question ids, older grades still display, and older posts recover their course id.
+### Vercel (hosting + file storage)
+1. On vercel.com, choose **Add New → Project** and import this repo. Set **Root Directory** to `front-end`; the rest comes from `vercel.json`.
+2. In the project, open **Storage → Create → Blob**, choose **public** access, and tick **"Add a read-write token env var"** so that `BLOB_READ_WRITE_TOKEN` is created.
+3. Redeploy. Environment variables only apply to deployments built after they were added.
+
+Every push to `main` redeploys automatically.
+
+### Firebase (database rules)
+Security rules and indexes live in this repo and are deployed with the Firebase CLI:
+
+```bash
+cd front-end
+firebase login
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+To point at a different Firebase project, copy `.env.example` to `.env.local` (and add the same `VITE_FIREBASE_*` values in Vercel), then change `appNamespace()` in `firestore.rules` and `storage.rules` to your web app's `appId`.
+
+**Data model** (under `artifacts/{appId}/`): `public/data/{courses,lectures,quizzes,assignments}`, `courses/{id}/{reviews,posts}`, and per learner `users/{uid}` with `quizResults`, `submissions`, `progress/{courseId}` (enrolment, completion, lecture positions) and `reviewCards`. Data from the original version still works: older quizzes get stable question ids, older grades still display, and older posts recover their course id.
 
 ### Security
-`firestore.rules` and `storage.rules` enforce: catalogue writes by the owning instructor only; learners write only their own records; attempts are immutable; instructors can change only the grading fields of a submission; roles cannot be changed after sign-up; uploads are limited by size and type.
+`firestore.rules` enforces:
+- catalogue writes by the owning instructor only;
+- learners write only their own records, and quiz attempts are immutable;
+- instructors can change only the grading fields of a submission;
+- roles cannot be changed after sign-up.
 
-Known limitations, to fix before real-world use:
-- Anyone can sign up as an instructor, and any instructor can read all learners' results (not just their own course's). Restricting this needs an invite flow or a Cloud Function with custom claims.
-- Quiz answer keys are readable by clients, and scoring and badges happen client-side. Server-side grading needs a Cloud Function.
-- The rules have not been run against the Firebase emulator, because the build environment couldn't download it. Run `firebase emulators:start` and test before relying on them.
+Upload permissions are enforced by the Vercel function described above.
 
-## Deploy (Vercel + Vercel Blob, recommended)
+Known limitations, to fix before wider use:
+- Anyone can sign up as an instructor, and any instructor can read all learners' results (not only their own course's). Fixing this needs an invite flow or custom claims set server-side.
+- Quiz answer keys are readable by the client, and scoring and badges run client-side. Server-side grading would need a function.
+- Blob URLs are public but unguessable (a random suffix is added), so anyone who holds a submission's link can open it.
+- The Vercel Hobby plan includes 1 GB of Blob storage. For long lectures, paste a direct video link instead of uploading.
 
-The app is hosted on Vercel. Uploaded files (lecture videos, assignment submissions) go to **Vercel Blob**, while Firestore and Firebase Auth stay on Firebase's free plan.
+## Demo script (3 minutes)
+Run it in demo mode (`npm run dev:demo`, or a Vercel project built with `npm run build:demo`).
 
-1. On vercel.com, choose **Add New → Project**, import the GitHub repo, and set **Root Directory** to `front-end`. The framework (Vite), build command and output folder come from `vercel.json`.
-2. In the project, open **Storage → Create → Blob**, create a **public** store and connect it to the project. This sets `BLOB_READ_WRITE_TOKEN`.
-3. Redeploy (Deployments → ⋯ → Redeploy) so the function picks up the token.
-
-How uploads work: the browser asks `api/blob-upload.js` for a short-lived upload token. The function verifies the Firebase ID token using Google's public keys (no service account needed), reads the user's role, and applies `api/_lib/uploadPolicy.js`: only instructors can upload videos into their own folder (up to 200 MB), and learners can only submit into their own folder (up to 25 MB). The file then goes straight from the browser to Blob.
-
-Notes:
-- Vercel Hobby includes 1 GB of Blob storage. For long lectures, paste a direct video link instead of uploading.
-- Blob URLs are public but unguessable (a random suffix is added). Anyone holding a submission's link can open it.
-- Files uploaded to Firebase Storage before the move can't be served while that project's billing is disabled, so re-upload them.
-- To use Firebase Storage instead (Blaze plan), set `VITE_FILE_STORAGE=firebase`.
-- Local development of uploads needs `vercel dev`, because `npm run dev` does not serve `/api`.
-
-**Firebase Hosting** still works for everything except uploads: `npm run build && firebase deploy --only hosting`.
-
-## 3-minute demo script
-1. Log in as **Student** (Riya). Show the ranked next steps: each says *why*. Point out "Needs work" topics with their confidence bands, and "Not enough data" where evidence is thin.
-2. Open **Review** and answer a card. The Hard / Good / Easy buttons show the next interval (SM-2).
-3. Take the **ML Fundamentals Quiz**: per-answer explanations, then the results screen shows which misses went into the review deck and which badges were earned.
-4. Open a lecture, play, leave and come back: it resumes from your position.
-5. Log out, then log in as **Instructor**. The overview shows the 5 high-risk learners with reasons and the quizzes with items to check.
-6. Open **Cell Biology Quiz → Item analysis**. Q3 ("plant cells but not animal cells") is flagged: 61% chose *Cell wall*, which is also correct. The analysis found a genuinely ambiguous question with no human input, and it is honest that the low discrimination could be chance with 18 learners.
-7. Fix it in the **Quiz builder**, or grade a submission with points and feedback.
+1. Log in as **Student**. Show the ranked next steps, each with its reason, then the "Needs work" topics with confidence bands, and "Not enough data" where evidence is thin.
+2. Open **Review** and answer a card. The Hard / Good / Easy buttons show when it comes back (SM-2).
+3. Take the **ML Fundamentals Quiz**: explanations after each answer, then the results show which misses joined the review deck and which badges were earned.
+4. Open a lecture, play it, leave and return: it resumes where you stopped.
+5. Log out, then log in as **Instructor**. The overview shows the high-risk learners with their reasons, and the quizzes with questions to check.
+6. Open **Cell Biology Quiz → Item analysis**. Q3 ("plant cells but not animal cells") is flagged: most learners chose *Cell wall*, which is also a correct answer. The analysis found an ambiguous question on its own, and it is honest that the low discrimination could be chance with 18 learners.
+7. Fix the question in the **Quiz builder**, or grade a submission with points and feedback.
