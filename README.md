@@ -76,7 +76,7 @@ The backend is chosen at build time (`VITE_DATA_MODE`), and the unused one is re
    cd front-end
    firebase deploy --only firestore:rules,firestore:indexes,storage
    ```
-   If you use a different Firebase project, change `appNamespace()` in `storage.rules` to your web app's `appId`.
+   If you use a different Firebase project, change `appNamespace()` in both `storage.rules` and `firestore.rules` to your web app's `appId`.
 3. Storage CORS (for video playback from other origins): `gsutil cors set cors.json gs://<bucket>`. Add your production domain to `cors.json` first.
 
 **Data model** (under `artifacts/{appId}/`): `public/data/{courses,lectures,quizzes,assignments}`, `courses/{id}/{reviews,posts}`, and per learner `users/{uid}` with `quizResults`, `submissions`, `progress/{courseId}` (enrolment, completion, lecture positions) and `reviewCards`. Existing data from the previous version still works: older quizzes get stable question ids, older grades still display, and older posts recover their course id.
