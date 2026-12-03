@@ -1,0 +1,130 @@
+rules_version = '2';
+
+// Security rules for EduVerse. Deploy with:  firebase deploy --only firestore:rules
+//
+// Model
+// - Catalogue (courses, lectures, quizzes, assignments) is public to read;
+//   only instructors can create, and only the owning instructor can edit.
+// - Everything under users/{uid} belongs to that learner. Instructors may
+//   READ learner data (needed for grading and analytics) and may only
+//   change the grading fields of a submission.
+// - A user cannot change their own role after sign-up.
+//
+// Known limitation: any instructor can read any learner's results, not only
+// learners in their own courses. Narrowing this needs a per-course roster
+// document or a Cloud Function, see README "Security".
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function profile(app) {
+      return get(/databases/$(database)/documents/artifacts/$(app)/users/$(request.auth.uid)).data;
+    }
+    function isInstructor(app) { return signedIn() && profile(app).role == 'instructor'; }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    function validText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+
+    match /artifacts/{app} {
+
+      // ---------- catalogue ----------
+      match /public/data/courses/{courseId} {
+        allow read: if true;
+        allow create: if isInstructor(app)
+          && request.resource.data.instructorId == request.auth.uid
+          && validText(request.resource.data.title, 120);
+        allow update, delete: if isInstructor(app) && resource.data.instructorId == request.auth.uid
+          && request.resource.data.instructorId == resource.data.instructorId;
+
+        match /reviews/{reviewId} {
+          allow read: if true;
+          allow create: if signedIn()
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.rating is int
+            && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+            && validText(request.resource.data.text, 1000);
+          allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+        }
+
+        match /posts/{postId} {
+          allow read: if true;
+          allow create: if signedIn()
+            && request.resource.data.userId == request.auth.uid
+            && validText(request.resource.data.text, 2000)
+            // isInstructor flag must be truthful
+            && request.resource.data.isInstructor == (get(/databases/$(database)/documents/artifacts/$(app)/public/data/courses/$(courseId)).data.get('instructorId', null) == request.auth.uid);
+          allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+        }
+      }
+
+      match /public/data/{kind}/{docId} {
+        allow read: if kind in ['lectures', 'quizzes', 'assignments'];
+        allow create: if kind in ['lectures', 'quizzes', 'assignments']
+          && isInstructor(app)
+          && request.resource.data.instructorId == request.auth.uid
+          && get(/databases/$(database)/documents/artifacts/$(app)/public/data/courses/$(request.resource.data.courseId)).data.instructorId == request.auth.uid;
+        allow update, delete: if kind in ['lectures', 'quizzes', 'assignments']
+          && isInstructor(app)
+          && resource.data.instructorId == request.auth.uid
+          && request.resource.data.instructorId == resource.data.instructorId;
+      }
+
+      // ---------- learners ----------
+      match /users/{uid} {
+        allow read: if isSelf(uid) || isInstructor(app);
+        allow create: if isSelf(uid)
+          && request.resource.data.role in ['student', 'instructor']
+          && request.resource.data.badges == [];
+        // Role is fixed at sign-up.
+        allow update: if isSelf(uid) && request.resource.data.role == resource.data.role;
+
+        match /quizResults/{id} {
+          allow read: if isSelf(uid) || isInstructor(app);
+          allow create: if isSelf(uid)
+            && request.resource.data.userId == uid
+            && request.resource.data.score is int
+            && request.resource.data.score >= 0
+            && request.resource.data.score <= request.resource.data.totalQuestions;
+          // Attempts are immutable.
+        }
+
+        match /submissions/{id} {
+          allow read: if isSelf(uid) || isInstructor(app);
+          allow create: if isSelf(uid)
+            && request.resource.data.userId == uid
+            && request.resource.data.score == null;
+          allow update: if isInstructor(app)
+            && onlyChanges(['score', 'feedback', 'gradedAt', 'gradedBy', 'grade'])
+            && request.resource.data.gradedBy == request.auth.uid;
+        }
+
+        match /progress/{courseId} {
+          allow read: if isSelf(uid) || isInstructor(app);
+          allow write: if isSelf(uid);
+        }
+
+        match /reviewCards/{cardId} {
+          allow read, write: if isSelf(uid);
+        }
+      }
+    }
+
+    // ---------- collection-group queries used by instructor analytics ----------
+    // {path} is e.g. artifacts/<app>/users/<uid>; path[1] is the app namespace.
+    match /{path=**}/quizResults/{id} {
+      allow read: if isInstructor(path[1]);
+    }
+    match /{path=**}/submissions/{id} {
+      allow read: if isInstructor(path[1]);
+    }
+    match /{path=**}/progress/{id} {
+      allow read: if isInstructor(path[1]);
+    }
+    match /{path=**}/posts/{id} {
+      allow read: if true;
+    }
+  }
+}
