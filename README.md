@@ -25,7 +25,7 @@ npm run dev        # against the Firebase project (see "Firebase setup")
 In demo mode the login page has one-click **Student** and **Instructor** accounts. A banner makes clear that course content is real but the learners and their activity are simulated. **Reset demo data** restores the original state.
 
 ```bash
-npm run test       # 45 unit + integration tests (Vitest)
+npm run test       # 51 unit + integration tests (Vitest)
 npm run lint
 npm run build      # Firebase build;  npm run build:demo for the demo build
 npm run check      # lint + test + build
@@ -89,9 +89,24 @@ Known limitations, to fix before real-world use:
 - Quiz answer keys are readable by clients, and scoring and badges happen client-side. Server-side grading needs a Cloud Function.
 - The rules have not been run against the Firebase emulator, because the build environment couldn't download it. Run `firebase emulators:start` and test before relying on them.
 
-## Deploy
-- **Vercel / Netlify:** root `front-end`, build `npm run build` (or `npm run build:demo`), output `dist`. `vercel.json` includes the SPA rewrite.
-- **Firebase Hosting:** `npm run build && firebase deploy --only hosting` (`firebase.json` is included).
+## Deploy (Vercel + Vercel Blob, recommended)
+
+The app is hosted on Vercel. Uploaded files (lecture videos, assignment submissions) go to **Vercel Blob**, while Firestore and Firebase Auth stay on Firebase's free plan.
+
+1. On vercel.com, choose **Add New → Project**, import the GitHub repo, and set **Root Directory** to `front-end`. The framework (Vite), build command and output folder come from `vercel.json`.
+2. In the project, open **Storage → Create → Blob**, create a **public** store and connect it to the project. This sets `BLOB_READ_WRITE_TOKEN`.
+3. Redeploy (Deployments → ⋯ → Redeploy) so the function picks up the token.
+
+How uploads work: the browser asks `api/blob-upload.js` for a short-lived upload token. The function verifies the Firebase ID token using Google's public keys (no service account needed), reads the user's role, and applies `api/_lib/uploadPolicy.js`: only instructors can upload videos into their own folder (up to 200 MB), and learners can only submit into their own folder (up to 25 MB). The file then goes straight from the browser to Blob.
+
+Notes:
+- Vercel Hobby includes 1 GB of Blob storage. For long lectures, paste a direct video link instead of uploading.
+- Blob URLs are public but unguessable (a random suffix is added). Anyone holding a submission's link can open it.
+- Files uploaded to Firebase Storage before the move can't be served while that project's billing is disabled, so re-upload them.
+- To use Firebase Storage instead (Blaze plan), set `VITE_FILE_STORAGE=firebase`.
+- Local development of uploads needs `vercel dev`, because `npm run dev` does not serve `/api`.
+
+**Firebase Hosting** still works for everything except uploads: `npm run build && firebase deploy --only hosting`.
 
 ## 3-minute demo script
 1. Log in as **Student** (Riya). Show the ranked next steps: each says *why*. Point out "Needs work" topics with their confidence bands, and "Not enough data" where evidence is thin.

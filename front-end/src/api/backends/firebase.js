@@ -30,13 +30,11 @@ import {
   arrayRemove,
   writeBatch,
 } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { firebaseConfig, APP_ROOT } from '../config.js';
+import { firebaseConfig, APP_ROOT, FILE_STORAGE } from '../config.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
 const full = (path) => `${APP_ROOT}/${path.join('/')}`;
 const snapToObj = (s) => ({ id: s.id, _path: s.ref.path, ...s.data() });
@@ -104,15 +102,39 @@ export const backend = {
   },
 
   // --- files ---
-  upload(path, file, onProgress) {
-    return new Promise((resolve, reject) => {
-      const task = uploadBytesResumable(storageRef(storage, path), file, { contentType: file.type });
-      task.on(
-        'state_changed',
-        (s) => onProgress?.(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0),
-        reject,
-        async () => resolve(await getDownloadURL(task.snapshot.ref)),
-      );
-    });
+  // Files go to Vercel Blob by default (see api/blob-upload.js). Firebase
+  // Storage is kept as an option for projects on the Blaze plan.
+  async upload(path, file, onProgress) {
+    if (FILE_STORAGE === 'firebase') return uploadToFirebaseStorage(path, file, onProgress);
+    const user = auth.currentUser;
+    if (!user) throw Object.assign(new Error('Sign in to upload files.'), { code: 'upload/unauthenticated' });
+    const idToken = await user.getIdToken();
+    const { upload } = await import('@vercel/blob/client');
+    try {
+      const blob = await upload(path, file, {
+        access: 'public',
+        handleUploadUrl: '/api/blob-upload',
+        clientPayload: JSON.stringify({ idToken }),
+        contentType: file.type || 'application/octet-stream',
+        multipart: file.size > 20 * 1024 * 1024,
+        onUploadProgress: ({ percentage }) => onProgress?.(percentage / 100),
+      });
+      return blob.url;
+    } catch (err) {
+      throw Object.assign(new Error(err?.message || 'Upload failed.'), { code: 'upload/failed', cause: err });
+    }
   },
 };
+
+async function uploadToFirebaseStorage(path, file, onProgress) {
+  const { getStorage, ref, uploadBytesResumable, getDownloadURL } = await import('firebase/storage');
+  return new Promise((resolve, reject) => {
+    const task = uploadBytesResumable(ref(getStorage(app), path), file, { contentType: file.type });
+    task.on(
+      'state_changed',
+      (s) => onProgress?.(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0),
+      reject,
+      async () => resolve(await getDownloadURL(task.snapshot.ref)),
+    );
+  });
+}
